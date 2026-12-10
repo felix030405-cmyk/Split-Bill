@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Split Bill</title>
+<style>
+:root{color-scheme:light;--bg:#faf8f3;--card:#fff;--tx:#2f2b24;--mut:#8a8374;--ac:#2f2b24;--acx:#fff;--bd:#ebe6d9;--neg:#a63d2f;--pos:#3f7a4a;--hl:#f3ead0}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:1100px;margin:0 auto;padding:24px 14px 80px}
+h1{font:700 1.7rem/1.2 "Iowan Old Style",Georgia,serif;margin:0 0 6px;display:inline;background:linear-gradient(transparent 62%,var(--hl) 62%)}
+h2{font:700 1.1rem Georgia,serif;margin:30px 0 8px}
+.sub{color:var(--mut);margin:10px 0 16px;max-width:70ch}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:520px;margin-bottom:16px}
+input,select,button{font:inherit;color:inherit}
+input,select{background:transparent;border:0;border-bottom:1.5px solid var(--bd);border-radius:4px 4px 0 0;padding:7px 4px;width:100%}
+input:focus,select:focus{outline:0;border-bottom-color:var(--ac);background:var(--bg)}
+button{cursor:pointer;border:1.5px solid var(--ac);background:transparent;border-radius:999px;padding:7px 16px}
+button.pri{background:var(--ac);color:var(--acx);font-weight:600}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{background:var(--hl);border-radius:8px;padding:2px 4px 2px 10px;display:flex;align-items:center}
+.chip button{border:0;padding:0 8px;font-size:1.15rem;line-height:1.4}
+.wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:14px;background:var(--card)}
+table{border-collapse:collapse;width:100%}
+#tb{min-width:900px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th{font-size:.82rem;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.m,th.m{border-left:1px dashed var(--bd)}
+.neg{color:var(--neg)}.pos{color:var(--pos)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;padding:16px;min-width:240px}
+dialog::backdrop{background:rgba(47,43,36,.3)}
+dialog label{display:flex;gap:10px;align-items:center;padding:6px 0}
+dialog input{width:auto}
+.note{color:var(--mut);margin:8px 0}
+.aut td{background:#f6f2e6}
+.dots{border:0;padding:2px 8px;font-size:1.1rem;line-height:1}
+details{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 14px;margin:8px 0}
+details[open]>summary{margin-bottom:8px}
+summary{cursor:pointer;font-weight:600}
+dialog .col{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.top{vertical-align:top}
+.stk{display:flex;flex-direction:column;gap:6px;min-width:150px;align-items:flex-start}
+.stk input[type=text],.stk input:not([type]){width:100%}
+.chk{display:flex;gap:6px;align-items:center}
+.inl{display:flex;align-items:center}
+</style>
+</head>
+<body>
+<main>
+<section id="p1">
+  <h1>Split Bill</h1>
+  <p class="sub">Masukkan nama peserta. Tekan Enter untuk menambah.</p>
+  <div class="card">
+    <input id="nm" placeholder="Ketik nama, lalu Enter" autocomplete="off" maxlength="40">
+    <div class="chips" id="chips"></div>
+    <button class="pri" id="go">Lanjut</button>
+    <span id="err" class="neg"></span>
+  </div>
+  <div class="card">
+    <b>Ambil dari cloud</b>
+    <input id="kode1" placeholder="Kode (minimal 7 karakter)" autocomplete="off" autocapitalize="none" maxlength="20">
+    <div class="row"><button id="ambil">Ambil dari cloud</button></div>
+    <p id="st1" class="note" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="p2" hidden>
+  <h1>Pengeluaran</h1>
+  <p class="sub">Tiap nomor adalah satu tempat dengan beberapa baris rincian. Kolom per nama menampilkan saldo berjalan: positif berarti hutang, negatif berarti piutang. Baris pajak muncul saat kotak Pajak dicentang.</p>
+  <div id="undobox" class="card" hidden role="status" aria-live="polite">
+    <span id="st3"></span>
+    <div class="row"><button id="batal">Batalkan</button></div>
+  </div>
+  <div class="row"><button id="back">Ubah nama</button></div>
+  <div class="wrap"><table id="tb"></table></div>
+  <div class="row"><button id="addp">Tambah tempat</button><button class="pri" id="fin">Selesai</button></div>
+  <div id="res"></div>
+  <section id="savebox" class="card" hidden>
+    <b>Simpan ke cloud</b>
+    <input id="kode2" placeholder="Kode (minimal 7 karakter)" autocomplete="off" autocapitalize="none" maxlength="20">
+    <div class="row"><button class="pri" id="simpan">Simpan ke cloud</button></div>
+    <p id="st2" class="note" role="status" aria-live="polite"></p>
+  </section>
+</section>
+
+<dialog id="dlg">
+  <b>Pilih nama</b>
+  <div id="dl"></div>
+  <div class="row"><button class="pri" id="dok">OK</button><button id="dno">Batal</button></div>
+</dialog>
+<dialog id="dmn">
+  <b id="mrow">Menu</b>
+  <div class="col" id="mbody"></div>
+</dialog>
+<dialog id="dap">
+  <label><input type="checkbox" id="dac"><span id="dal"></span></label>
+  <div class="row"><button class="pri" id="dok2">OK</button><button id="dno2">Lewati</button></div>
+</dialog>
+<dialog id="dpc">
+  <b>Persen pajak</b>
+  <div class="row"><input id="pci" inputmode="decimal" placeholder="10" style="width:100px"><span>%</span></div>
+  <p id="pce" class="neg note" role="alert"></p>
+  <div class="row"><button class="pri" id="pcok">OK</button><button id="pcno">Batal</button></div>
+</dialog>
+</main>
+
+<script>
+let names = [], places = [], done = false, sig = "", pctPlace = -1, menuItems = [], askCtx = null;
+const $ = id => document.getElementById(id);
+const MAXA = 999999999999;
+const fmt = n => { const r = Math.round(n); return (r < 0 ? "-" : "") + "Rp " + Math.abs(r).toLocaleString("id-ID"); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const newRow = () => ({ r: "", a: 0, f: null, p: null });
+const newPlace = () => ({ name: "", tax: { on: false, pct: 10 }, rows: [newRow(), newRow(), newRow()] });
+const who = s => s === "ALL" ? names : Array.isArray(s) ? s.filter(x => names.includes(x)) : [];
+const cls = v => v > 0 ? "neg" : v < 0 ? "pos" : "";
+const pctNum = p => String(p).replace(".", ",") + "%";
+
+/*LOGIC*/
+// Bagi rupiah bulat: sisa 1 rupiah diputar antar orang per baris, jumlah selalu pas.
+function split(a, list, off) {
+  const k = list.length, base = Math.floor(a / k), rem = a - base * k;
+  return list.map((n, i) => base + (((i - off) % k + k) % k < rem ? 1 : 0));
+}
+// Bagi T sesuai bobot, hasil bulat dan jumlahnya tepat T (sisa ke pecahan terbesar).
+function alloc(T, w) {
+  const s = w.reduce((a, b) => a + b, 0), q = w.map(x => T * x / s), f = q.map(Math.floor);
+  let rem = T - f.reduce((a, b) => a + b, 0);
+  q.map((v, i) => [v - f[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(x => { if (rem > 0) { f[x[1]]++; rem--; } });
+  return f;
+}
+// Biaya dan porsi selalu dihitung. Hutang/piutang baru dihitung untuk baris yang Untuk dan Ditanggung-nya lengkap.
+// Pajak per baris transaksi = porsi tiap orang di baris itu x persen, ditanggung oleh penanggung baris yang sama.
+function calc() {
+  return places.map((pl, pi) => {
+    const R = pl.rows.map((r, ri) => {
+      const F = who(r.f), P = who(r.p), d = {}, key = pi * 1000 + ri;
+      const hasC = r.a > 0 && F.length > 0, hasP = r.a > 0 && P.length > 0;
+      names.forEach(n => d[n] = { c: 0, p: 0 });
+      if (hasC) split(r.a, F, key).forEach((v, k) => d[F[k]].c = v);
+      if (hasP) split(r.a, P, key + 1).forEach((v, k) => d[P[k]].p = v);
+      return { ri, a: r.a, F, P, d, hasC, ok: hasC && hasP };
+    });
+    const X = [];
+    let tot = 0; const gs = names.map(() => 0);
+    R.forEach(x => { tot += x.a; names.forEach((n, j) => gs[j] += x.d[n].c); });
+    if (pl.tax.on) {
+      // Pajak tiap orang = total pengeluarannya di tempat ini x persen. Penalang pajak = para penanggung baris, sebanding talangannya.
+      const d = {}; names.forEach(n => d[n] = { c: 0, p: 0 });
+      names.forEach((n, j) => d[n].c = Math.round(gs[j] * pl.tax.pct / 100));
+      const T = names.reduce((s, n) => s + d[n].c, 0);
+      const pw = names.map(n => R.reduce((s, x) => s + x.d[n].p, 0)), sp = pw.reduce((a, b) => a + b, 0);
+      const hasC = T > 0, ok = hasC && sp > 0;
+      if (ok) alloc(T, pw).forEach((v, j) => d[names[j]].p = v);
+      X.push({ T, d, hasC, ok, F: names.filter(n => d[n].c > 0), P: names.filter(n => d[n].p > 0) });
+      tot += T; names.forEach((n, j) => gs[j] += d[n].c);
+    }
+    return { R, X, tot, gs };
+  });
+}
+function totals(Q) {
+  const T = {}; names.forEach(n => T[n] = { h: 0, pi: 0, o: 0, net: 0 });
+  Q.forEach(q => q.R.concat(q.X).forEach(x => names.forEach(n => {
+    const { c, p } = x.d[n];
+    if (x.hasC) T[n].o += c;
+    if (x.ok) { const d = c - p; T[n].net += d; if (d > 0) T[n].h += d; else T[n].pi -= d; }
+  })));
+  return T;
+}
+function settle(T) {
+  const db = [], cr = [], out = {};
+  names.forEach(n => { const v = T[n].net; if (v > 0) db.push({ n, v }); else if (v < 0) cr.push({ n, v: -v }); });
+  db.sort((a, b) => b.v - a.v); cr.sort((a, b) => b.v - a.v);
+  let i = 0, j = 0;
+  while (i < db.length && j < cr.length) {
+    const m = Math.min(db[i].v, cr[j].v);
+    (out[db[i].n] = out[db[i].n] || []).push({ to: cr[j].n, v: m });
+    db[i].v -= m; cr[j].v -= m;
+    if (!db[i].v) i++;
+    if (!cr[j].v) j++;
+  }
+  return out;
+}
+/*ENDLOGIC*/
+
+/* Ekspor dan impor data (dipakai Cloud Sync). Format baris datar agar data lama tetap terbaca. */
+function buildExportData() {
+  const rows = [];
+  places.forEach(pl => pl.rows.forEach((r, ri) => rows.push(ri === 0
+    ? { n: 1, d: pl.name, r: r.r, a: r.a, f: r.f, p: r.p, t: { on: pl.tax.on, pct: pl.tax.pct } }
+    : { d: "", r: r.r, a: r.a, f: r.f, p: r.p })));
+  return { v: 2, names: names.slice(), rows };
+}
+function applyImportedData(d) {
+  if (!d || !Array.isArray(d.names) || !Array.isArray(d.rows)) throw new Error("Format data tidak valid.");
+  const nm = [...new Set(d.names.map(x => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 30);
+  if (nm.length < 2) throw new Error("Data tidak valid: minimal 2 nama.");
+  const pick = s => {
+    if (s === "ALL") return "ALL";
+    if (Array.isArray(s)) { const l = s.map(String).filter(x => nm.includes(x)); return l.length ? l : null; }
+    return null;
+  };
+  const src = d.rows.slice(0, 500).map(r => r || {});
+  const marked = src.some(r => r.n);
+  const out = [];
+  src.forEach((r, i) => {
+    if (i === 0 || (marked ? r.n : String(r.d || "").trim())) {
+      const t = r.t && typeof r.t === "object" ? r.t : {}, pc = Number(t.pct);
+      out.push({ name: String(r.d || "").slice(0, 100), tax: { on: !!t.on, pct: pc > 0 && pc <= 100 ? pc : 10 }, rows: [] });
+    }
+    out[out.length - 1].rows.push({
+      r: String(r.r || "").slice(0, 100), a: Math.max(0, Math.min(MAXA, Math.floor(Number(r.a) || 0))), f: pick(r.f), p: pick(r.p)
+    });
+  });
+  if (!out.length) throw new Error("Data tidak valid: tidak ada baris.");
+  out.forEach(pl => {
+    while (pl.rows.length > 3 && !pl.rows[pl.rows.length - 1].r && !pl.rows[pl.rows.length - 1].a && !pl.rows[pl.rows.length - 1].f && !pl.rows[pl.rows.length - 1].p) pl.rows.pop();
+    while (pl.rows.length < 3) pl.rows.push(newRow());
+  });
+  names = nm; places = out; done = false;
+  renderChips(); clearRes();
+  $("p1").hidden = true; $("p2").hidden = false;
+  renderTable();
+}
+function clearRes() { $("res").innerHTML = ""; $("savebox").hidden = true; }
+
+/* Halaman 1: daftar nama */
+function renderChips() {
+  $("chips").innerHTML = names.map((n, i) =>
+    `<span class="chip">${esc(n)}<button data-i="${i}" aria-label="Hapus ${esc(n)}">×</button></span>`).join("");
+}
+function addName() {
+  const v = $("nm").value.trim();
+  if (v && !names.some(n => n.toLowerCase() === v.toLowerCase())) names.push(v);
+  $("nm").value = "";
+  renderChips();
+}
+$("nm").addEventListener("keydown", e => { if (e.key === "Enter") addName(); });
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  names.splice(+b.dataset.i, 1); renderChips();
+});
+$("go").onclick = () => {
+  addName();
+  if (names.length < 2) { $("err").textContent = " Masukkan minimal 2 nama."; return; }
+  $("err").textContent = "";
+  if (!places.length) places = [newPlace(), newPlace(), newPlace()];
+  places.forEach(pl => pl.rows.forEach(r => ["f", "p"].forEach(k => {
+    if (Array.isArray(r[k])) { r[k] = r[k].filter(x => names.includes(x)); if (!r[k].length) r[k] = null; }
+  })));
+  clearRes();
+  $("p1").hidden = true; $("p2").hidden = false;
+  renderTable();
+};
+$("back").onclick = () => { $("p2").hidden = true; $("p1").hidden = false; };
+
+/* Halaman 2: tabel isian */
+function sel(v, at) {
+  let o = `<option value="">pilih</option><option value="ALL"${v === "ALL" ? " selected" : ""}>All</option>`;
+  names.forEach((n, j) => {
+    o += `<option value="i:${j}"${Array.isArray(v) && v.length === 1 && v[0] === n ? " selected" : ""}>${esc(n)}</option>`;
+  });
+  if (Array.isArray(v) && v.length > 1) o += `<option value="cur" selected>${esc(v.join(", "))}</option>`;
+  return `<select ${at} style="min-width:120px">${o}<option value="multi">Multi nama</option></select>`;
+}
+function structSig() {
+  return names.length + "|" + places.map(p => p.rows.length + (p.tax.on ? "t" : "")).join("|");
+}
+function renderTable() {
+  const Q = calc();
+  let h = "<tr><th>No</th><th>Tempat</th><th>Rincian</th><th>Biaya</th><th>Untuk</th><th>Ditanggung</th>" +
+    names.map(n => `<th class="n m">${esc(n)}</th>`).join("") + "</tr>";
+  places.forEach((pl, pi) => {
+    const q = Q[pi], m = pl.rows.length, nm = pl.name.trim() || "tempat " + (pi + 1);
+    pl.rows.forEach((r, ri) => {
+      const at = `data-p="${pi}" data-r="${ri}"`;
+      const first = ri > 0 ? "" : `<td rowspan="${m}" class="top"><button class="dots" data-pm="${pi}" aria-label="Menu tempat ${pi + 1}">⋮</button>${pi + 1}</td>
+        <td rowspan="${m}" class="top"><div class="stk">
+          <input data-p="${pi}" data-k="name" value="${esc(pl.name)}" placeholder="Nama tempat" maxlength="100">
+          <label class="chk"><input type="checkbox" data-tx="${pi}"${pl.tax.on ? " checked" : ""} style="width:auto">Pajak</label>
+          ${pl.tax.on ? `<button data-pct="${pi}">${pctNum(pl.tax.pct)}</button>` : ""}
+          <button data-addrow="${pi}">+ baris</button></div></td>`;
+      h += `<tr>${first}
+        <td><span class="inl"><button class="dots" data-rm="${pi}:${ri}" aria-label="Menu baris ${pi + 1}.${ri + 1}">⋮</button><input ${at} data-k="r" value="${esc(r.r)}" maxlength="100" style="min-width:120px"></span></td>
+        <td><input ${at} data-k="a" inputmode="numeric" value="${r.a ? r.a.toLocaleString("id-ID") : ""}" style="min-width:110px"></td>
+        <td>${sel(r.f, at + ' data-k="f"')}</td><td>${sel(r.p, at + ' data-k="p"')}</td>` +
+        names.map((n, j) => `<td class="n m" id="b-${pi}-${ri}-${j}"></td>`).join("") + "</tr>";
+    });
+    q.X.forEach((x, xi) => {
+      h += `<tr class="aut"><td></td><td></td><td>Pajak ${pctNum(pl.tax.pct)}</td><td class="n" id="xb-${pi}-${xi}"></td>
+        <td>Sesuai porsi</td><td>Sesuai penanggung</td>` +
+        names.map((n, j) => `<td class="n m" id="x-${pi}-${xi}-${j}"></td>`).join("") + "</tr>";
+    });
+    h += `<tr class="aut"><td></td><td></td><td><b>Total ${esc(nm)}</b></td><td class="n" id="tb-${pi}"></td><td></td><td></td>` +
+      names.map((n, j) => `<td class="n m" id="t-${pi}-${j}"></td>`).join("") + "</tr>";
+  });
+  $("tb").innerHTML = h;
+  sig = structSig();
+  updateBal();
+}
+function updateBal() {
+  if (structSig() !== sig) return;
+  const Q = calc(), run = names.map(() => 0);
+  const set = (id, v, c) => { const td = $(id); if (td) { td.textContent = v === null ? "" : fmt(v); td.className = "n m " + (c || ""); } };
+  Q.forEach((q, pi) => {
+    q.R.forEach(x => names.forEach((n, j) => {
+      if (x.ok) run[j] += x.d[n].c - x.d[n].p;
+      set(`b-${pi}-${x.ri}-${j}`, x.a > 0 ? run[j] : null, x.a > 0 ? cls(run[j]) : "");
+    }));
+    q.X.forEach((x, xi) => {
+      const tb = $(`xb-${pi}-${xi}`); if (tb) tb.textContent = fmt(x.T);
+      names.forEach((n, j) => {
+        if (x.ok) run[j] += x.d[n].c - x.d[n].p;
+        set(`x-${pi}-${xi}-${j}`, x.hasC ? x.d[n].c : null);
+      });
+    });
+    const tb = $("tb-" + pi); if (tb) tb.textContent = q.tot ? fmt(q.tot) : "";
+    names.forEach((n, j) => set(`t-${pi}-${j}`, q.tot ? q.gs[j] : null));
+  });
+}
+// Jika struktur tabel berubah saat mengetik, gambar ulang dan kembalikan fokus ke kolom yang sedang diisi.
+function refresh() {
+  if (structSig() === sig) { updateBal(); return; }
+  const a = document.activeElement, ds = a && a.dataset ? a.dataset : {};
+  renderTable();
+  if (ds.k) {
+    const el = $("tb").querySelector(`[data-p="${ds.p}"]` + (ds.r !== undefined ? `[data-r="${ds.r}"]` : "") + `[data-k="${ds.k}"]`);
+    if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} }
+  }
+}
+$("tb").addEventListener("input", e => {
+  const t = e.target, k = t.dataset.k; if (!k) return;
+  const pl = places[+t.dataset.p];
+  if (k === "name") pl.name = t.value;
+  else {
+    const r = pl.rows[+t.dataset.r];
+    if (k === "a") {
+      const dg = t.value.replace(/\D/g, "").slice(0, 12);
+      r.a = +dg || 0;
+      t.value = dg ? (+dg).toLocaleString("id-ID") : "";
+    } else if (k === "r") r.r = t.value;
+    else return;
+  }
+  clearRes(); refresh();
+});
+$("tb").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.tx !== undefined) {
+    const pi = +t.dataset.tx;
+    if (t.checked) openPct(pi);
+    else { places[pi].tax.on = false; clearRes(); renderTable(); }
+    return;
+  }
+  if (t.tagName !== "SELECT") return;
+  const pi = +t.dataset.p, ri = +t.dataset.r, k = t.dataset.k, r = places[pi].rows[ri], v = t.value;
+  if (v === "cur") return;
+  clearRes();
+  const after = () => { if (k === "p" && r.p && places[pi].rows.length > 1) setTimeout(() => askAll(pi, ri), 0); };
+  if (v === "") r[k] = null;
+  else if (v === "ALL") r[k] = "ALL";
+  else if (v[0] === "i") r[k] = [names[+v.slice(2)]];
+  else { openDlg(who(r[k]), l => { r[k] = l; clearRes(); after(); }); return; }
+  renderTable(); after();
+});
+$("tb").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.pct !== undefined) openPct(+d.pct);
+  else if (d.addrow !== undefined) { places[+d.addrow].rows.push(newRow()); clearRes(); renderTable(); }
+  else if (d.pm !== undefined) placeMenu(+d.pm);
+  else if (d.rm !== undefined) { const x = d.rm.split(":").map(Number); rowMenu(x[0], x[1]); }
+});
+$("addp").onclick = () => { places.push(newPlace()); clearRes(); renderTable(); };
+
+/* Pop up persen pajak */
+function openPct(pi) {
+  pctPlace = pi;
+  $("pci").value = String(places[pi].tax.pct).replace(".", ",");
+  $("pce").textContent = "";
+  $("dpc").showModal(); $("pci").select();
+}
+$("pcok").onclick = () => {
+  const v = parseFloat($("pci").value.replace(",", "."));
+  if (!(v > 0 && v <= 100)) { $("pce").textContent = "Masukkan persen antara 0 dan 100."; return; }
+  const tx = places[pctPlace].tax; tx.pct = Math.round(v * 100) / 100; tx.on = true;
+  clearRes(); $("dpc").close();
+};
+$("pcno").onclick = () => $("dpc").close();
+$("dpc").addEventListener("close", renderTable);
+
+/* Menu titik tiga: tambah dan hapus */
+const hasPlaceData = pl => pl.name.trim() || pl.rows.some(r => r.a || r.r || r.f || r.p);
+function openMenu(title, items) {
+  menuItems = items;
+  $("mrow").textContent = title;
+  $("mbody").innerHTML = items.map((it, i) => `<button data-i="${i}">${it.label}</button>`).join("") + '<button data-i="x">Tutup</button>';
+  $("dmn").showModal();
+}
+$("mbody").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("dmn").close();
+  const it = menuItems[b.dataset.i];
+  if (it) { it.fn(); clearRes(); renderTable(); }
+});
+function placeMenu(pi) {
+  openMenu("Tempat " + (pi + 1), [
+    { label: "Tambah tempat di atas", fn: () => places.splice(pi, 0, newPlace()) },
+    { label: "Tambah tempat di bawah", fn: () => places.splice(pi + 1, 0, newPlace()) },
+    { label: "Hapus tempat", fn: () => {
+      if (places.length <= 1) { alert("Minimal harus ada 1 tempat."); return; }
+      if (hasPlaceData(places[pi]) && !confirm("Hapus tempat " + (pi + 1) + " beserta semua barisnya?")) return;
+      places.splice(pi, 1);
+    } }
+  ]);
+}
+function rowMenu(pi, ri) {
+  const rows = places[pi].rows;
+  openMenu("Baris " + (pi + 1) + "." + (ri + 1), [
+    { label: "Tambah baris di atas", fn: () => rows.splice(ri, 0, newRow()) },
+    { label: "Tambah baris di bawah", fn: () => rows.splice(ri + 1, 0, newRow()) },
+    { label: "Hapus baris", fn: () => {
+      if (rows.length <= 1) { alert("Minimal harus ada 1 baris di tiap tempat."); return; }
+      const r = rows[ri];
+      if ((r.a || r.r || r.f || r.p) && !confirm("Hapus baris " + (pi + 1) + "." + (ri + 1) + "?")) return;
+      rows.splice(ri, 1);
+    } }
+  ]);
+}
+
+/* Pop up: seluruh nomor ditanggung nama yang sama */
+function askAll(pi, ri) {
+  const v = places[pi].rows[ri].p;
+  askCtx = { pi, v };
+  $("dal").textContent = "Seluruh nomor ditanggung " + (v === "ALL" ? "All" : who(v).join(", "));
+  $("dac").checked = false;
+  $("dap").showModal();
+}
+$("dok2").onclick = () => {
+  if ($("dac").checked && askCtx) {
+    const c = askCtx;
+    places[c.pi].rows.forEach(r => r.p = Array.isArray(c.v) ? c.v.slice() : c.v);
+    clearRes();
+  }
+  $("dap").close(); renderTable();
+};
+$("dno2").onclick = () => $("dap").close();
+
+/* Pop up multi nama */
+let dlgCb = null;
+function openDlg(cur, cb) {
+  dlgCb = cb;
+  $("dl").innerHTML = names.map((n, j) =>
+    `<label><input type="checkbox" value="${j}"${cur.includes(n) ? " checked" : ""}>${esc(n)}</label>`).join("");
+  $("dlg").showModal();
+}
+$("dok").onclick = () => {
+  const l = [...$("dl").querySelectorAll("input:checked")].map(c => names[+c.value]);
+  if (l.length && dlgCb) dlgCb(l);
+  $("dlg").close();
+};
+$("dno").onclick = () => $("dlg").close();
+$("dlg").addEventListener("close", renderTable);
+
+/* Hasil */
+const tbl = (head, body) => `<div class="wrap"><table><tr>${head}</tr>${body}</table></div>`;
+function report() {
+  const Q = calc(), T = totals(Q), items = [];
+  Q.forEach((q, pi) => {
+    const pl = places[pi], nm = pl.name.trim() || "Tempat " + (pi + 1);
+    q.R.forEach(x => { if (x.a > 0) items.push({ x, no: `${pi + 1}.${x.ri + 1}`, tp: nm, ri: pl.rows[x.ri].r || "-" }); });
+    q.X.forEach(x => items.push({ x, no: `${pi + 1}`, tp: nm, ri: "Pajak " + pctNum(pl.tax.pct) }));
+  });
+  let bad = 0, badT = 0;
+  items.forEach(it => { if (!it.x.ok) { if (it.x.T !== undefined) { if (it.x.hasC) badT++; } else bad++; } });
+  if (!items.some(it => it.x.hasC)) {
+    $("res").innerHTML = '<p class="note neg">Belum ada pengeluaran dengan biaya dan kolom Untuk yang terisi.</p>';
+    $("savebox").hidden = true; return;
+  }
+  let h = "";
+  if (bad) h += `<p class="note neg">${bad} baris belum lengkap (Untuk atau Ditanggung kosong). Biaya dan porsi tetap dihitung, tetapi hutang dan piutangnya baru terhitung setelah keduanya terisi.</p>`;
+  if (badT) h += `<p class="note neg">${badT} pajak belum masuk hutang dan piutang karena Ditanggung masih kosong.</p>`;
+
+  h += "<h2>Rekap</h2>" + tbl(
+    '<th>Nama</th><th class="n">Hutang total</th><th class="n">Piutang total</th><th class="n">Total pengeluaran</th>',
+    names.map(n => `<tr><td>${esc(n)}</td><td class="n neg">${fmt(T[n].h)}</td><td class="n pos">${fmt(T[n].pi)}</td><td class="n">${fmt(T[n].o)}</td></tr>`).join(""));
+
+  h += "<h2>Rincian per orang</h2>";
+  names.forEach(n => {
+    let a = "", b = "", tot = 0, tp = 0;
+    items.forEach(it => {
+      const x = it.x; if (!x.hasC) return;
+      const { c, p } = x.d[n];
+      if (c > 0) {
+        tot += c;
+        const st = !x.P.length ? "Ditanggung: belum diisi" : x.P.length === 1 && x.P[0] === n ? "Ditanggung sendiri"
+          : x.P.includes(n) ? "Patungan: " + x.P.join(", ") : "Ditanggung " + x.P.join(", ");
+        a += `<tr><td>${it.no}</td><td>${esc(it.tp)}</td><td>${esc(it.ri)}</td><td class="n">${fmt(c)}</td><td>${esc(st)}</td></tr>`;
+      }
+      if (x.ok && p - c > 0) {
+        tp += p - c;
+        b += `<tr><td>${it.no}</td><td>${esc(it.tp)}</td><td>${esc(it.ri)}</td><td>${esc(x.F.filter(m => m !== n).join(", "))}</td><td class="n">${fmt(p - c)}</td></tr>`;
+      }
+    });
+    h += `<details><summary>${esc(n)}</summary>` +
+      tbl('<th>No</th><th>Tempat</th><th>Rincian</th><th class="n">Uang keluar</th><th>Status</th>',
+        a + `<tr><th colspan="3">Total pengeluaran</th><th class="n">${fmt(tot)}</th><th></th></tr>`) +
+      '<p class="note">Piutang (membayari orang lain)</p>' +
+      (b ? tbl('<th>No</th><th>Tempat</th><th>Rincian</th><th>Untuk</th><th class="n">Piutang</th>',
+        b + `<tr><th colspan="4">Total piutang</th><th class="n">${fmt(tp)}</th></tr>`)
+        : '<p class="note">Tidak ada piutang.</p>') + "</details>";
+  });
+
+  const S = settle(T);
+  let f = "";
+  Object.keys(S).forEach(n => S[n].forEach((t, i) => {
+    f += "<tr>" + (i === 0 ? `<td rowspan="${S[n].length}">${esc(n)}</td>` : "") +
+      `<td class="n neg">${fmt(t.v)}</td><td>${esc(t.to)}</td></tr>`;
+  }));
+  h += `<h2><label><input type="checkbox" id="fair" style="width:auto"> Pembagian yang adil</label></h2>
+    <div id="fairbox" hidden>${f ? tbl('<th>Nama</th><th class="n">Kurang bayar</th><th>Bayar ke</th>', f)
+      : '<p class="note">Semua sudah impas.</p>'}</div>`;
+  $("res").innerHTML = h;
+  $("savebox").hidden = false;
+  $("res").scrollIntoView({ behavior: "smooth" });
+}
+$("fin").onclick = () => { renderTable(); report(); };
+$("res").addEventListener("change", e => { if (e.target.id === "fair") $("fairbox").hidden = !e.target.checked; });
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+
+/* Ganti kode khusus di bagian ini */
+const firebaseConfig = {
+  apiKey: "AIzaSyDd5MiYS92RIfA5TV25asceMrhnydiJkbA",
+  authDomain: "mandarin-8927e.firebaseapp.com",
+  projectId: "mandarin-8927e",
+  storageBucket: "mandarin-8927e.firebasestorage.app",
+  messagingSenderId: "858133578177",
+  appId: "1:858133578177:web:bd03b2d075d2bab8902f40"
+};
+const NAMA_KOLEKSI = "splitBillApp";
+const KODE_SIMPAN_SAJA = "ganti-kode-simpan";
+const KODE_AMBIL_SAJA = "ganti-kode-ambil";
+
+const PFX = "splitbill_";
+const ls = {
+  get: k => { try { return localStorage.getItem(PFX + k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(PFX + k, v); } catch (e) {} }
+};
+let db = null;
+try { db = getFirestore(initializeApp(firebaseConfig)); } catch (e) {}
+const say = (el, t) => { el.textContent = t; };
+const kb = n => Math.round(n / 1024) + " KB";
+
+["kode1", "kode2"].forEach(id => {
+  const el = document.getElementById(id);
+  el.value = ls.get("kode") || "";
+  el.addEventListener("input", () => {
+    el.value = el.value.toLowerCase();
+    ls.set("kode", el.value);
+    ["kode1", "kode2"].forEach(o => { if (o !== id) document.getElementById(o).value = el.value; });
+  });
+});
+
+function cekKode(inp, st, aksi) {
+  const k = inp.value.trim().toLowerCase();
+  if (!/^[a-z0-9_-]{1,20}$/.test(k)) { say(st, "Gagal: kode hanya boleh huruf kecil a-z, angka 0-9, tanda - dan _, maksimal 20 karakter."); return null; }
+  const khusus = k === KODE_SIMPAN_SAJA || k === KODE_AMBIL_SAJA;
+  if (!khusus && k.length < 7) { say(st, "Gagal: kode minimal 7 karakter."); return null; }
+  if (aksi === "simpan" && k === KODE_AMBIL_SAJA) { say(st, "Gagal: kode ini tidak bisa dipakai untuk menyimpan."); return null; }
+  if (aksi === "ambil" && k === KODE_SIMPAN_SAJA) { say(st, "Gagal: kode ini tidak bisa dipakai untuk mengambil."); return null; }
+  if (!db) { say(st, "Gagal: konfigurasi Firebase belum diisi."); return null; }
+  return khusus ? KODE_AMBIL_SAJA : k;
+}
+const tsOf = snap => { const t = snap.data().updatedAt; return t && t.toMillis ? String(t.toMillis()) : ""; };
+
+async function simpan() {
+  const st = document.getElementById("st2"), id = cekKode(document.getElementById("kode2"), st, "simpan");
+  if (!id) return;
+  const data = JSON.parse(JSON.stringify(buildExportData()));
+  const size = new Blob([JSON.stringify(data)]).size;
+  if (size > 1040000) { say(st, "Gagal: data terlalu besar (" + kb(size) + "). Batas Firestore 1 MiB per dokumen."); return; }
+  if (size > 800000 && !confirm("Ukuran data " + kb(size) + ", mendekati batas 1 MiB. Tetap simpan?")) { say(st, "Dibatalkan: data tidak disimpan."); return; }
+  say(st, "Memproses: sedang menyimpan...");
+  try {
+    const ref = doc(db, NAMA_KOLEKSI, id), snap = await getDoc(ref);
+    if (snap.exists() && tsOf(snap) !== (ls.get("ts_" + id) || "") &&
+        !confirm("Data di cloud berbeda dari yang terakhir kamu simpan atau ambil di perangkat ini. Timpa dengan data sekarang?")) {
+      say(st, "Dibatalkan: data di cloud tidak diubah."); return;
+    }
+    await setDoc(ref, { ...data, updatedAt: serverTimestamp() });
+    const s2 = await getDoc(ref); ls.set("ts_" + id, tsOf(s2));
+    say(st, "Berhasil: data tersimpan (" + kb(size) + ").");
+  } catch (e) { say(st, "Gagal menyimpan: " + (e.code || e.message)); }
+}
+
+async function ambil() {
+  const st = document.getElementById("st1"), id = cekKode(document.getElementById("kode1"), st, "ambil");
+  if (!id) return;
+  say(st, "Memproses: sedang mengambil...");
+  try {
+    const snap = await getDoc(doc(db, NAMA_KOLEKSI, id));
+    if (!snap.exists()) { say(st, "Data dengan kode ini belum ada."); return; }
+    if (!confirm("Mengambil data akan MENIMPA TOTAL isian yang sekarang. Isian sekarang dicadangkan di perangkat ini dan bisa dikembalikan dengan tombol Batalkan. Lanjutkan?")) { say(st, "Dibatalkan: isian tidak diubah."); return; }
+    const had = names.length >= 2;
+    ls.set("backup", had ? JSON.stringify(buildExportData()) : "");
+    applyImportedData(snap.data()); ls.set("ts_" + id, tsOf(snap));
+    say(st, "Berhasil: data diambil dari cloud.");
+    document.getElementById("st3").textContent = "Berhasil: data diambil dari cloud." + (had ? " Isian sebelumnya dicadangkan." : "");
+    document.getElementById("batal").hidden = !had;
+    document.getElementById("undobox").hidden = false;
+  } catch (e) { say(st, "Gagal mengambil: " + (e.code || e.message)); }
+}
+document.getElementById("batal").onclick = () => {
+  const st = document.getElementById("st3");
+  try { applyImportedData(JSON.parse(ls.get("backup"))); say(st, "Dibatalkan: isian sebelumnya sudah dikembalikan."); }
+  catch (e) { say(st, "Gagal membatalkan: cadangan tidak tersedia."); }
+  document.getElementById("batal").hidden = true;
+};
+document.getElementById("simpan").onclick = simpan;
+document.getElementById("ambil").onclick = ambil;
+</script>
+</body>
+</html>
